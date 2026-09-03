@@ -1,146 +1,113 @@
-# Antibody Affinity Maturation Agent
+# Antibody Affinity Maturation Agent & In Silico Selection Engine
 
-> **Domain:** Computational Biology & AI Drug Discovery  
-> **Reference Guidelines & Standards:** `wwPDB, IUPAC & CLSI Computational Guidelines`
+A pure Python computational antibody engineering, biophysical developability screening, and deep mutational scanning (DMS) optimization engine implementing:
+- **Degenerate Codon Mutagenesis Library Design:**
+  - Evaluates NNK, NDT, NNS, and DBK degenerate schemes.
+  - Calculates theoretical DNA diversity ($N_{\text{codons}}^L$), unique amino acid diversity ($N_{\text{AAs}}^L$), stop codon frequency, and per-position Shannon entropy ($H = -\sum p_i \log_2 p_i$).
+- **In Silico Binding Affinity ($\Delta\Delta G$ & $K_d$ Fold Improvement):**
+  - Miyazawa-Jernigan pairwise statistical contact potentials across paratope-epitope interfaces:
+    $$\Delta\Delta G = E_{\text{mut}} - E_{\text{wt}}$$
+    $$\frac{K_{d,\text{mut}}}{K_{d,\text{wt}}} = \exp\left(\frac{\Delta\Delta G}{R \cdot T}\right) \quad (RT \approx 0.593\text{ kcal/mol at } 298\text{ K})$$
+  - Negative $\Delta\Delta G$ values denote improved binding affinity.
+- **Antibody Developability Index (DI):**
+  - Evaluates Kyte-Doolittle Grand Average of Hydropathicity (GRAVY), formal net charge at physiological pH (7.4), and contiguous hydrophobic aggregation patch propensities.
+- **Deep Mutational Scanning (DMS) Epistasis:**
+  - Quantifies pairwise epistasis ($\epsilon = f_{12} - (f_1 + f_2)$) to classify synergistic ($\epsilon > +0.5$) vs antagonistic ($\epsilon < -0.5$) mutational coupling.
+- **Phage / Yeast Display Biopanning Trajectory Analytics:**
+  - Tracks round-over-round clonal enrichment, Shannon diversity loss, and population convergence.
+- **High-Throughput Batch Variant CSV Processing:** Screens CDR-H3 variant libraries for affinity and developability liabilities.
 
-<div align="center">
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB.svg?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi&logoColor=white)
-![Audit Trail](https://img.shields.io/badge/Audit-HMAC--SHA256_Tamper--Evident-brightgreen.svg)
-![Zero-PHI Guard](https://img.shields.io/badge/Guard-Zero--PHI_Outbound-blue.svg)
-![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)
-
-</div>
-
----
-
-## 📖 What It Does
-
-Antibiotic/Antibody Affinity Maturation & In Silico Selection Analytics Agent.
-
-Core Domain Algorithms:
-1. Degenerate Codon Mutagenesis Library Design (NNK, NDT, NNS) & Shannon Entropy Diversity.
-2. In Silico Contact Energy & Binding Affinity Shift (ddG, Kd Ratio via Miyazawa-Jernigan / Contact Potentials).
-3. Developability Scoring (Kyte-Doolittle Hydrophobicity, Net Charge, Aggregation Propensity).
-4. Humanness & Germline Sequence Divergence Scoring.
-5. Multi-Objective Pareto Fitness Optimization (Affinity vs Humanness vs Developability).
-6. Deep Mutational Scanning (DMS) Log2 Fitness, Enrichment Tracking & Pairwise Epistasis.
-7. Biopanning Round-over-Round Convergence & Clonal Selection Analytics.
-
-Author: Dr. Abu Suraih Sakhri
-License: MIT
-
-Library design, biopanning, and DMS analytics enrichment features for
-antibody-affinity-maturation-agent.
-
-Implements three high-impact items from specifications:
-
-1. CDR mutagenesis library design and diversity analysis
-   NNK and NDT codon strategies built from the standard genetic code with
-   per-position amino-acid Shannon entropy, theoretical library size, and
-   unique-sequence counts.
-
-2. Phage/yeast display biopanning selection tracking
-   Round-over-round enrichment scores normalized to a wild-type control,
-   log2 fitness ranking, and convergence tracking across rounds.
-
-3. Deep mutational scanning fitness scoring with pairwise epistasis
-   WT-normalized log2 fitness from pre/post-selection counts; additive-model
-   epistasis for double mutants (synergistic > +0.5, antagonistic < -0.5).
-
-Author: Dr. Abu Suraih Sakhri
-License: MIT
+Requires Python standard library only (zero external runtime dependencies).
 
 ---
 
-## ⚙️ Key Capabilities & Algorithmic Modules
+## Biophysical & Mutagenesis Metrics
 
-### 🔬 Core Algorithmic & Evaluation Engines
-
-- **`LibraryDesignResult`** — dedicated module for library design result evaluation and state verification.
-- **`VariantEvaluation`** — dedicated module for variant evaluation evaluation and state verification.
-- **`DMSEpistasisResult`** — dedicated module for d m s epistasis result evaluation and state verification.
-- **`BiopanningRoundResult`** — dedicated module for biopanning round result evaluation and state verification.
-- **`LibraryDesign`** — dedicated module for library design evaluation and state verification.
-- **`EnrichmentHit`** — dedicated module for enrichment hit evaluation and state verification.
+| Module | Primary Metric | Mathematical Formulation | Optimization Target |
+|:-------|:---------------|:-------------------------|:--------------------|
+| **Mutagenesis** | Shannon Entropy ($H$) | $H = -\sum p_i \log_2 p_i$ | Maximize amino acid diversity while eliminating stop codons (NDT strategy) |
+| **Binding Affinity** | $\Delta\Delta G$ | $\sum_{i,j} \epsilon(A_{\text{mut}}, B) - \sum_{i,j} \epsilon(A_{\text{wt}}, B)$ | $\Delta\Delta G < 0\text{ kcal/mol}$ (tighter complex binding) |
+| **Developability** | Developability Index | $\text{DI} = 1.0 - \text{penalties}(\text{GRAVY}, |\text{charge}| > 3, \text{agg})$ | $\text{DI} \ge 0.70$ (low aggregation & non-specific binding risk) |
+| **Epistasis** | Coupling ($\epsilon$) | $\epsilon = \text{Fitness}_{12} - (\text{Fitness}_1 + \text{Fitness}_2)$ | $\epsilon > +0.5$ (synergistic beneficial mutations) |
 
 ---
 
-## 📐 Mathematical Formulation & Logic
+## Features
 
-```text
-  patch_score = 0.0
-  norm_score = min(1.0, patch_score / (len(sequence) * 0.5))
-  gravy = calculate_gravy_hydrophobicity(sequence)
-  charge = calculate_net_charge(sequence)
-  agg = calculate_aggregation_propensity(sequence)
-```
+- **Mutagenesis Library Optimizer:** Compares NNK vs NDT strategies to maximize functional sequence exploration.
+- **Pareto Multi-Objective Ranking:** Discovers non-dominated antibody clones balancing affinity, humanness, and solubility.
+- **Clonal Convergence Tracking:** Analyzes Next-Generation Sequencing (NGS) count matrices across biopanning selection rounds.
+- **Batch CSV Processing:** High-throughput variant triage with automated developability flagging.
 
 ---
 
-## 💻 CLI Quickstart & Usage
+## Installation & Requirements
 
-### 1. Guided Interactive Mode
+- Python 3.10+ (tested on 3.10, 3.11, 3.12)
+- Zero external runtime dependencies. `pytest` is optional for running tests.
+
 ```bash
-python cli.py
+git clone https://github.com/abusuraihsakhri/antibody-affinity-maturation-agent.git
+cd antibody-affinity-maturation-agent
 ```
 
-### 2. Direct Parameterized Evaluation
+---
+
+## CLI Usage
+
+### 1. Run Complete In Silico Affinity Maturation Demo
 ```bash
-python cli.py --demo <value> --interactive <value> --json <value> --library <value>
+python cli.py --demo --json
 ```
 
-### Parameter Reference
-- `--demo`: Specifies input measurement or parameter value.
-- `--interactive`: Specifies input measurement or parameter value.
-- `--json`: Specifies input measurement or parameter value.
-- `--library`: Specifies input measurement or parameter value.
-- `--ddg`: Specifies input measurement or parameter value.
+### 2. Design Degenerate Mutagenesis Library
+```bash
+# Evaluate 4 positions with NDT strategy
+python cli.py --library 4 NDT
+```
 
-### Input Data Schema
+### 3. Estimate Binding Free Energy Shift ($\Delta\Delta G$)
+```bash
+# Format: <wt_seq> <mut_seq> <epitope_seq>
+python cli.py --ddg CARDGYYYFDYW CARDGWWYFDYW TRVRETYK
+```
 
-| Field | Description | Requirement |
-|:------|:------------|:------------|
-| `task_id` | Parameter / observation metric | Required |
-| `target_identifier` | Parameter / observation metric | Required |
-| `primary_metric` | Parameter / observation metric | Required |
-| `secondary_metric` | Parameter / observation metric | Required |
-| `is_critical_flag` | Parameter / observation metric | Required |
-| `status_descriptor` | Parameter / observation metric | Required |
-
----
-
-## 🛡️ Security & Enterprise Architecture
-
-* **Zero-PHI Outbound Interceptor:** Active AST and regex inspection blocking SSNs, MRNs, phone numbers, and patient identifiers.
-* **Tamper-Evident HMAC-SHA256 Audit Trail:** Chained, cryptographically signed logs for every evaluation and state transition.
-* **Air-Gapped LLM Reasoning Adapter:** Agnostic integration for local Ollama instances (`llama3`, `mistral`), Claude 3.5 Sonnet, GPT-4o, and deterministic test mocks.
-* **Active Learning Bayesian Calibration:** Dynamic tracker updating worker reliability weights and monitoring Brier calibration drift.
-* **FastAPI & Prometheus Telemetry:** Exposes OpenAPI 3.1 REST endpoints and operational Prometheus metrics (`/metrics`).
+### 4. Batch Variant CSV Processing
+```bash
+python cli.py --batch sample.csv results.csv
+```
 
 ---
 
-## 🧪 Testing & Verification
+## Python API Quickstart
 
-Run the automated test suite:
+```python
+from antibody_maturation_agent import (
+    design_mutagenesis_library,
+    estimate_binding_ddg,
+    evaluate_developability_index,
+)
+
+# 1. Design Mutagenesis Library
+lib = design_mutagenesis_library(num_positions=4, strategy="NDT")
+print(f"Unique Peptides: {lib.unique_aa_combinations}, Stop Codons: {lib.stop_codon_frequency_pct}%")
+
+# 2. Binding Free Energy Shift
+ddg, kd_fold = estimate_binding_ddg("CARDGYYYFDYW", "CARDGWWYFDYW", "TRVRETYK")
+print(f"ddG: {ddg} kcal/mol, Kd Fold Improvement: {kd_fold}x")
+
+# 3. Developability Check
+dev_index = evaluate_developability_index("CARDGWWYFDYW")
+print(f"Developability Index: {dev_index}")
+```
+
+---
+
+## Running Tests
+
+Run the test suite using standard `unittest` or `pytest`:
 
 ```bash
 pytest -v
 ```
 
-Execute high-throughput batch simulation benchmarks:
-
-```bash
-python simulator.py --tasks 1000 --concurrency 8
-```
-
----
-
-## 🐳 Container Deployment
-
-```bash
-docker build -t antibody-affinity-maturation-agent .
-docker run -p 8000:8000 antibody-affinity-maturation-agent
-```

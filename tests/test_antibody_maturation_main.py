@@ -178,5 +178,33 @@ class TestBiopanningConvergence(unittest.TestCase):
         self.assertTrue(results[-1].convergence_index > results[0].convergence_index)
 
 
+class TestCLICommands(unittest.TestCase):
+    def test_cli_demo_json(self):
+        from cli import main
+        import io
+        from unittest.mock import patch
+        with patch("sys.stdout", new=io.StringIO()) as fake_out:
+            code = main(["--demo", "--json"])
+            self.assertEqual(code, 0)
+            self.assertIn("library_design", fake_out.getvalue())
+
+    def test_cli_library(self):
+        from cli import main
+        code = main(["--library", "3", "NNK"])
+        self.assertEqual(code, 0)
+
+    def test_cli_batch(self):
+        from cli import main
+        import os
+        import tempfile
+        sample_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sample.csv")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = os.path.join(tmpdir, "out_batch.csv")
+            code = main(["--batch", sample_path, out_file])
+            self.assertEqual(code, 0)
+            self.assertTrue(os.path.exists(out_file))
+
+
 if __name__ == "__main__":
     unittest.main()
+

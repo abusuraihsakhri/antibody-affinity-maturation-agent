@@ -17,12 +17,15 @@ from typing import List
 from antibody_maturation_agent import (
     analyze_biopanning_trajectory,
     calculate_dms_log2_fitness,
+    calculate_gravy_hydrophobicity,
+    calculate_net_charge,
     calculate_pairwise_epistasis,
     design_mutagenesis_library,
     estimate_binding_ddg,
     evaluate_antibody_variants,
     evaluate_developability_index,
 )
+
 
 
 def run_demo_benchmark(json_out: bool = False) -> None:
@@ -149,17 +152,52 @@ def interactive_cli() -> None:
             print(f"Unknown command: {line}. Type 'help'.")
 
 
-def main() -> None:
+def process_batch(input_csv: str, output_csv: str) -> None:
+    import csv
+    with open(input_csv, mode="r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
+
+    out_fields = fieldnames + ["developability_index", "hydrophobicity_gravy", "net_charge", "predicted_status"]
+    out_rows = []
+    for r in rows:
+        row_dict = dict(r)
+        seq = r.get("cdr3_sequence") or r.get("sequence") or "CARDGYYYFDYW"
+        dev = evaluate_developability_index(seq)
+        gravy = calculate_gravy_hydrophobicity(seq)
+        charge = calculate_net_charge(seq)
+        status = "FAVORABLE" if dev >= 0.70 else "BORDERLINE"
+
+        row_dict["developability_index"] = dev
+        row_dict["hydrophobicity_gravy"] = gravy
+        row_dict["net_charge"] = charge
+        row_dict["predicted_status"] = status
+        out_rows.append(row_dict)
+
+    with open(output_csv, mode="w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=out_fields)
+        writer.writeheader()
+        writer.writerows(out_rows)
+
+    print(f"Processed {len(out_rows)} variants -> {output_csv}")
+
+
+def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Antibody Affinity Maturation & In Silico Selection Analytics Agent")
     parser.add_argument("--demo", action="store_true", help="Execute complete affinity maturation demonstration")
     parser.add_argument("--interactive", "-i", action="store_true", help="Launch interactive CLI")
     parser.add_argument("--json", action="store_true", help="Output results in JSON format")
     parser.add_argument("--library", nargs="+", help="Mutagenesis Library Design: <num_positions> [strategy: NNK/NDT/NNS]")
     parser.add_argument("--ddg", nargs=3, metavar=("WT_SEQ", "MUT_SEQ", "EPITOPE"), help="Estimate binding ddG")
+    parser.add_argument("--batch", "-b", nargs=2, metavar=("INPUT_CSV", "OUTPUT_CSV"), help="Batch process variant CSV")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    if args.library:
+    if args.batch:
+        process_batch(args.batch[0], args.batch[1])
+        return 0
+    elif args.library:
         pos = int(args.library[0])
         strat = args.library[1] if len(args.library) > 1 else "NNK"
         res = design_mutagenesis_library(pos, strat)
@@ -171,17 +209,22 @@ def main() -> None:
             print(f" Unique Peptide Combinations : {res.unique_aa_combinations:,}")
             print(f" Stop Codon Frequency        : {res.stop_codon_frequency_pct}%")
             print(f" Shannon Entropy             : {res.mean_shannon_entropy_bits} bits")
+        return 0
     elif args.ddg:
         wt, mut, ep = args.ddg
         ddg, kd = estimate_binding_ddg(wt, mut, ep)
         print(f"WT: {wt} | Mut: {mut} | Epitope: {ep}")
         print(f"Estimated ddG : {ddg} kcal/mol ({'Tighter Binding' if ddg < 0 else 'Reduced Affinity'})")
         print(f"Kd Fold Ratio : {kd}x")
+        return 0
     elif args.interactive:
         interactive_cli()
+        return 0
     else:
         run_demo_benchmark(json_out=args.json)
+        return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
+
